@@ -16,20 +16,26 @@
 
 package routing
 
+import api.controllers.RequestContext.CorrelationIdKey
 import api.models.errors.{InvalidAcceptHeaderError, UnsupportedVersionError}
 import config.MockAppConfig
 import org.apache.pekko.actor.ActorSystem
+import org.apache.pekko.util.ByteString
 import org.scalatest.Inside
 import org.scalatestplus.play.guice.GuiceOneAppPerSuite
 import play.api.http.{HttpConfiguration, HttpErrorHandler, HttpFilters}
 import play.api.libs.json.Json
+import play.api.libs.streams.Accumulator
 import play.api.mvc.*
 import play.api.routing.Router
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import support.UnitSpec
+import utils.MockIdGenerator
 
-class VersionRoutingRequestHandlerSpec extends UnitSpec with Inside with MockAppConfig with GuiceOneAppPerSuite {
+import scala.concurrent.Future
+
+class VersionRoutingRequestHandlerSpec extends UnitSpec with Inside with MockAppConfig with GuiceOneAppPerSuite with MockIdGenerator {
   test =>
 
   implicit private val actorSystem: ActorSystem = ActorSystem("test")
@@ -41,6 +47,7 @@ class VersionRoutingRequestHandlerSpec extends UnitSpec with Inside with MockApp
   object DefaultHandler extends Handler
 
   object V3Handler extends Handler
+  object V4Handler extends Handler
 
   private val defaultRouter = Router.from { case GET(p"") =>
     DefaultHandler
@@ -50,19 +57,35 @@ class VersionRoutingRequestHandlerSpec extends UnitSpec with Inside with MockApp
     V3Handler
   }
 
+  private val v4Router = Router.from { case GET(p"/v4") =>
+    V4Handler
+  }
+
   private val routingMap = new VersionRoutingMap {
     override val defaultRouter: Router     = test.defaultRouter
     override val map: Map[Version, Router] = Map(Version3 -> v3Router)
   }
 
   class Test(implicit acceptHeader: Option[String]) {
-    val httpConfiguration: HttpConfiguration = HttpConfiguration("context")
-    private val errorHandler                 = mock[HttpErrorHandler]
-    private val filters                      = mock[HttpFilters]
+    val httpConfiguration: HttpConfiguration     = HttpConfiguration("context")
+    protected val correlationId: String          = "test-correlation-id"
+    protected val errorHandler: HttpErrorHandler = mock[HttpErrorHandler]
+    private val filters                          = mock[HttpFilters]
     (() => filters.filters).stubs().returns(Seq.empty)
 
-    val requestHandler: VersionRoutingRequestHandler =
-      new VersionRoutingRequestHandler(routingMap, errorHandler, httpConfiguration, mockAppConfig, filters, action)
+    MockIdGenerator.generateCorrelationId.returns(correlationId).anyNumberOfTimes()
+
+    protected val routingMap: VersionRoutingMap = test.routingMap
+
+    protected lazy val requestHandler: VersionRoutingRequestHandler = new VersionRoutingRequestHandler(
+      versionRoutingMap = routingMap,
+      errorHandler = errorHandler,
+      httpConfiguration = httpConfiguration,
+      config = mockAppConfig,
+      filters = filters,
+      action = action,
+      idGenerator = mockIdGenerator
+    )
 
     def buildRequest(path: String): RequestHeader =
       acceptHeader
@@ -142,17 +165,78 @@ class VersionRoutingRequestHandlerSpec extends UnitSpec with Inside with MockApp
     }
   }
 
+  "Routing requests to non-default router with no version" should {
+    "return 406" in new Test()(None) {
+      private val request = buildRequest("/v3")
+
+      inside(requestHandler.handlerForRequest(request)) { case (updatedRequest: RequestHeader, ea: EssentialAction) =>
+        updatedRequest.attrs.get(CorrelationIdKey) shouldBe Some(correlationId)
+
+        val result: Accumulator[ByteString, Result] = ea.apply(updatedRequest)
+
+        status(result) shouldBe NOT_ACCEPTABLE
+        header("X-CorrelationId", result) shouldBe Some(correlationId)
+        contentAsJson(result) shouldBe InvalidAcceptHeaderError.asJson
+      }
+    }
+  }
+
   "Routing requests with unsupported version" should {
     implicit val acceptHeader: Some[String] = Some("application/vnd.hmrc.5.0+json")
 
     "return 404" in new Test {
-      private val request = buildRequest("/v3")
 
-      inside(requestHandler.routeRequest(request)) { case Some(ea: EssentialAction) =>
-        val result = ea.apply(request)
+      private val request = buildRequest("/v1")
+
+      inside(requestHandler.handlerForRequest(request)) { case (updatedRequest: RequestHeader, ea: EssentialAction) =>
+        updatedRequest.attrs.get(CorrelationIdKey) shouldBe Some(correlationId)
+
+        val result: Accumulator[ByteString, Result] = ea.apply(updatedRequest)
 
         status(result) shouldBe NOT_FOUND
-        contentAsJson(result) shouldBe Json.toJson(UnsupportedVersionError)
+        header("X-CorrelationId", result) shouldBe Some(correlationId)
+        contentAsJson(result) shouldBe UnsupportedVersionError.asJson
+      }
+    }
+  }
+
+  "Attaching correlation ID to the request attribute" should {
+    "attach the generated correlation ID to the returned RequestHeader and pass it to routing" in new Test()(Some("application/vnd.hmrc.3.0+json")) {
+
+      private val capturingRouter = Router.from { case req @ GET(p"/v3") =>
+        req.attrs.get(CorrelationIdKey) shouldBe Some(correlationId)
+        V3Handler
+      }
+
+      override protected val routingMap: VersionRoutingMap = new VersionRoutingMap {
+        override val defaultRouter: Router     = test.defaultRouter
+        override val map: Map[Version, Router] = Map(Version3 -> capturingRouter, Version4 -> v4Router)
+      }
+
+      MockedAppConfig.endpointsEnabled(Version3).returns(true).anyNumberOfTimes()
+
+      val (updatedRequest, handler): (RequestHeader, Handler) = requestHandler.handlerForRequest(buildRequest("/v3"))
+
+      updatedRequest.attrs.get(CorrelationIdKey) shouldBe Some(correlationId)
+      handler shouldBe V3Handler
+    }
+
+    "pass the request with CorrelationIdKey attached to the errorHandler when route is not found" in new Test()(
+      Some("application/vnd.hmrc.3.0+json")) {
+
+      MockedAppConfig.endpointsEnabled(Version3).returns(true).anyNumberOfTimes()
+
+      (errorHandler.onClientError: (RequestHeader, Int, String) => Future[Result])
+        .expects(*, *, *)
+        .onCall { (req: RequestHeader, statusCode: Int, _: String) =>
+          statusCode shouldBe NOT_FOUND
+          req.attrs.get(CorrelationIdKey) shouldBe Some(correlationId)
+          Future.successful(Results.NotFound)
+        }
+
+      inside(requestHandler.handlerForRequest(buildRequest("/v3/unknown"))) { case (updatedRequest: RequestHeader, ea: EssentialAction) =>
+        val result: Accumulator[ByteString, Result] = ea.apply(updatedRequest)
+        status(result) shouldBe NOT_FOUND
       }
     }
   }
