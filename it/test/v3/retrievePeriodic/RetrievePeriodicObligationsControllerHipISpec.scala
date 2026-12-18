@@ -150,6 +150,7 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
 
           response.status shouldBe BAD_REQUEST
           response.json shouldBe Json.toJson(MissingFromDateError)
+          response.header("Content-Type") shouldBe Some("application/json")
           response.header("X-CorrelationId").nonEmpty shouldBe true
         }
 
@@ -169,6 +170,7 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
 
           response.status shouldBe BAD_REQUEST
           response.json shouldBe Json.toJson(MissingToDateError)
+          response.header("Content-Type") shouldBe Some("application/json")
           response.header("X-CorrelationId").nonEmpty shouldBe true
         }
 
@@ -186,6 +188,7 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
 
           response.status shouldBe BAD_REQUEST
           response.json shouldBe Json.toJson(MissingTypeOfBusinessError)
+          response.header("Content-Type") shouldBe Some("application/json")
           response.header("X-CorrelationId").nonEmpty shouldBe true
         }
       }
@@ -225,6 +228,7 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
                 .get())
             response.status shouldBe expectedStatus
             response.json shouldBe Json.toJson(expectedBody)
+            response.header("Content-Type") shouldBe Some("application/json")
             response.header("X-CorrelationId").nonEmpty shouldBe true
           }
         }
@@ -265,6 +269,7 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
                 .get())
             response.status shouldBe expectedStatus
             response.json shouldBe Json.toJson(expectedBody)
+            response.header("Content-Type") shouldBe Some("application/json")
             response.header("X-CorrelationId").nonEmpty shouldBe true
           }
         }
@@ -304,6 +309,7 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
 
           response.status shouldBe NOT_FOUND
           response.json shouldBe Json.toJson(NoObligationsFoundError)
+          response.header("Content-Type") shouldBe Some("application/json")
           response.header("X-CorrelationId").nonEmpty shouldBe true
         }
 
@@ -328,6 +334,7 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
 
           response.status shouldBe NOT_FOUND
           response.json shouldBe Json.toJson(NoObligationsFoundError)
+          response.header("Content-Type") shouldBe Some("application/json")
           response.header("X-CorrelationId").nonEmpty shouldBe true
         }
       }

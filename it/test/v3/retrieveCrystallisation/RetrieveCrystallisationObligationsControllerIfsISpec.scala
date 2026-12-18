@@ -221,6 +221,8 @@ class RetrieveCrystallisationObligationsControllerIfsISpec extends IntegrationBa
 
             val response: WSResponse = await(request().withQueryStringParameters("taxYear" -> taxYear, "status" -> status).get())
             response.status shouldBe expectedStatus
+            response.header("Content-Type") shouldBe Some("application/json")
+            response.header("X-CorrelationId").nonEmpty shouldBe true
             response.json shouldBe Json.toJson(expectedBody)
           }
         }
@@ -246,6 +248,7 @@ class RetrieveCrystallisationObligationsControllerIfsISpec extends IntegrationBa
             val response: WSResponse = await(request().withQueryStringParameters("taxYear" -> taxYear).get())
             response.status shouldBe expectedStatus
             response.json shouldBe Json.toJson(expectedBody)
+            response.header("Content-Type") shouldBe Some("application/json")
             response.header("X-CorrelationId").nonEmpty shouldBe true
           }
         }
