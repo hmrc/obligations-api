@@ -16,6 +16,8 @@
 
 package api.controllers
 
+import play.api.libs.typedmap.TypedKey
+import play.api.mvc.RequestHeader
 import uk.gov.hmrc.http.HeaderCarrier
 import utils.IdGenerator
 
@@ -28,8 +30,13 @@ case class RequestContext(hc: HeaderCarrier, correlationId: String, endpointLogC
 
 object RequestContext {
 
-  def from(idGenerator: IdGenerator, endpointLogContext: EndpointLogContext)(implicit hc: HeaderCarrier): RequestContext =
-    RequestContext(hc, idGenerator.generateCorrelationId, endpointLogContext)
+  val CorrelationIdKey: TypedKey[String] = TypedKey[String]("correlationId")
+
+  def from(idGenerator: IdGenerator, endpointLogContext: EndpointLogContext)(implicit hc: HeaderCarrier, request: RequestHeader): RequestContext = {
+    val correlationId: String = request.attrs.get(CorrelationIdKey).getOrElse(idGenerator.generateCorrelationId)
+
+    RequestContext(hc, correlationId, endpointLogContext)
+  }
 
 }
 

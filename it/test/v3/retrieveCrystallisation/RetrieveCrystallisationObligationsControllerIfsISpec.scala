@@ -44,6 +44,7 @@ class RetrieveCrystallisationObligationsControllerIfsISpec extends IntegrationBa
         response.status shouldBe OK
         response.json shouldBe singleObligationResponseBody
         response.header("Content-Type") shouldBe Some("application/json")
+        response.header("X-CorrelationId").nonEmpty shouldBe true
       }
 
       "DES returns more than one obligation but only one has incomeSourceId ITSA" in new Test {
@@ -98,6 +99,7 @@ class RetrieveCrystallisationObligationsControllerIfsISpec extends IntegrationBa
         response.status shouldBe OK
         response.json shouldBe singleObligationResponseBody
         response.header("Content-Type") shouldBe Some("application/json")
+        response.header("X-CorrelationId").nonEmpty shouldBe true
       }
 
       "more than one obligation is returned in the obligations array" in new Test {
@@ -152,6 +154,7 @@ class RetrieveCrystallisationObligationsControllerIfsISpec extends IntegrationBa
         response.status shouldBe OK
         response.json shouldBe multipleObligationsResponseBody
         response.header("Content-Type") shouldBe Some("application/json")
+        response.header("X-CorrelationId").nonEmpty shouldBe true
       }
 
       "more than one obligation is returned in the obligationDetails array" in new Test {
@@ -197,6 +200,7 @@ class RetrieveCrystallisationObligationsControllerIfsISpec extends IntegrationBa
         response.status shouldBe OK
         response.json shouldBe multipleObligationsResponseBody
         response.header("Content-Type") shouldBe Some("application/json")
+        response.header("X-CorrelationId").nonEmpty shouldBe true
       }
 
     }
@@ -217,6 +221,8 @@ class RetrieveCrystallisationObligationsControllerIfsISpec extends IntegrationBa
 
             val response: WSResponse = await(request().withQueryStringParameters("taxYear" -> taxYear, "status" -> status).get())
             response.status shouldBe expectedStatus
+            response.header("Content-Type") shouldBe Some("application/json")
+            response.header("X-CorrelationId").nonEmpty shouldBe true
             response.json shouldBe Json.toJson(expectedBody)
           }
         }
@@ -242,6 +248,8 @@ class RetrieveCrystallisationObligationsControllerIfsISpec extends IntegrationBa
             val response: WSResponse = await(request().withQueryStringParameters("taxYear" -> taxYear).get())
             response.status shouldBe expectedStatus
             response.json shouldBe Json.toJson(expectedBody)
+            response.header("Content-Type") shouldBe Some("application/json")
+            response.header("X-CorrelationId").nonEmpty shouldBe true
           }
         }
 

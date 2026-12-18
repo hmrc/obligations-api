@@ -54,6 +54,7 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
         response.status shouldBe OK
         response.json shouldBe responseBody
         response.header("Content-Type") shouldBe Some("application/json")
+        response.header("X-CorrelationId").nonEmpty shouldBe true
       }
       "a request with one object with multiple obligationDetails is made" in new Test {
 
@@ -77,6 +78,7 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
         response.status shouldBe OK
         response.json shouldBe responseBodyOneObjectMultipleDetails
         response.header("Content-Type") shouldBe Some("application/json")
+        response.header("X-CorrelationId").nonEmpty shouldBe true
       }
       "a request with multiple objects with one obligationDetail is made" in new Test {
 
@@ -100,6 +102,7 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
         response.status shouldBe OK
         response.json shouldBe responseBodyMultipleObjectsOneDetail
         response.header("Content-Type") shouldBe Some("application/json")
+        response.header("X-CorrelationId").nonEmpty shouldBe true
       }
       "a request with multiple objects with multiple obligationDetails is made" in new Test {
 
@@ -123,6 +126,7 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
         response.status shouldBe OK
         response.json shouldBe responseBodyMultipleObjectsMultipleDetails
         response.header("Content-Type") shouldBe Some("application/json")
+        response.header("X-CorrelationId").nonEmpty shouldBe true
       }
     }
 
@@ -146,6 +150,8 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
 
           response.status shouldBe BAD_REQUEST
           response.json shouldBe Json.toJson(MissingFromDateError)
+          response.header("Content-Type") shouldBe Some("application/json")
+          response.header("X-CorrelationId").nonEmpty shouldBe true
         }
 
         "toDate is missing" in new Test {
@@ -164,6 +170,8 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
 
           response.status shouldBe BAD_REQUEST
           response.json shouldBe Json.toJson(MissingToDateError)
+          response.header("Content-Type") shouldBe Some("application/json")
+          response.header("X-CorrelationId").nonEmpty shouldBe true
         }
 
         "typeOfBusiness is missing while there is an businessId" in new Test {
@@ -180,6 +188,8 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
 
           response.status shouldBe BAD_REQUEST
           response.json shouldBe Json.toJson(MissingTypeOfBusinessError)
+          response.header("Content-Type") shouldBe Some("application/json")
+          response.header("X-CorrelationId").nonEmpty shouldBe true
         }
       }
 
@@ -218,6 +228,8 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
                 .get())
             response.status shouldBe expectedStatus
             response.json shouldBe Json.toJson(expectedBody)
+            response.header("Content-Type") shouldBe Some("application/json")
+            response.header("X-CorrelationId").nonEmpty shouldBe true
           }
         }
 
@@ -257,6 +269,8 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
                 .get())
             response.status shouldBe expectedStatus
             response.json shouldBe Json.toJson(expectedBody)
+            response.header("Content-Type") shouldBe Some("application/json")
+            response.header("X-CorrelationId").nonEmpty shouldBe true
           }
         }
 
@@ -295,6 +309,8 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
 
           response.status shouldBe NOT_FOUND
           response.json shouldBe Json.toJson(NoObligationsFoundError)
+          response.header("Content-Type") shouldBe Some("application/json")
+          response.header("X-CorrelationId").nonEmpty shouldBe true
         }
 
         "no selected businessId is found within the response object" in new Test {
@@ -318,6 +334,8 @@ class RetrievePeriodicObligationsControllerHipISpec extends IntegrationBaseSpec 
 
           response.status shouldBe NOT_FOUND
           response.json shouldBe Json.toJson(NoObligationsFoundError)
+          response.header("Content-Type") shouldBe Some("application/json")
+          response.header("X-CorrelationId").nonEmpty shouldBe true
         }
       }
     }

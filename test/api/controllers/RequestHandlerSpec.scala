@@ -55,10 +55,10 @@ class RequestHandlerSpec
   private val successResponseJson = Json.obj("result" -> "SUCCESS!")
   private val successCode         = ACCEPTED
 
-  private val generatedCorrelationId = "generatedCorrelationId"
-  private val serviceCorrelationId   = "serviceCorrelationId"
-  private val userDetails            = UserDetails("mtdId", "Individual", Some("agentReferenceNumber"))
-  private val mockService            = mock[DummyService]
+  private val generatedCorrelationId   = "generatedCorrelationId"
+  private val serviceCorrelationId     = "serviceCorrelationId"
+  private val mockService              = mock[DummyService]
+  private val userDetails: UserDetails = UserDetails("mtdId", "Individual", Some("agentReferenceNumber"))
 
   private def service =
     (mockService.service(_: Input.type)(_: RequestContext, _: ExecutionContext)).expects(Input, *, *)
@@ -71,13 +71,14 @@ class RequestHandlerSpec
   implicit val endpointLogContext: EndpointLogContext =
     EndpointLogContext(controllerName = "SomeController", endpointName = "someEndpoint")
 
-  implicit val hc: HeaderCarrier   = HeaderCarrier()
-  implicit val ctx: RequestContext = RequestContext.from(mockIdGenerator, endpointLogContext)
+  implicit val hc: HeaderCarrier = HeaderCarrier()
 
   implicit val userRequest: UserRequest[AnyContent] = {
     val fakeRequest: FakeRequest[AnyContentAsEmpty.type] = FakeRequest().withHeaders(HeaderNames.ACCEPT -> "application/vnd.hmrc.3.0+json")
     UserRequest[AnyContent](userDetails, fakeRequest)
   }
+
+  implicit val ctx: RequestContext = RequestContext.from(mockIdGenerator, endpointLogContext)
 
   implicit val appConfig: AppConfig = mockAppConfig
 

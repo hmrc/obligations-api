@@ -16,12 +16,15 @@
 
 package utils
 
+import api.controllers.RequestContext.CorrelationIdKey
+import api.controllers.ResultHeaders.withStandardApiHeaders
 import api.models.errors.*
 import play.api.*
 import play.api.http.Status.*
 import play.api.libs.json.Json
 import play.api.mvc.*
 import play.api.mvc.Results.*
+import _root_.routing.Versions
 import uk.gov.hmrc.auth.core.AuthorisationException
 import uk.gov.hmrc.http.*
 import uk.gov.hmrc.play.audit.http.connector.AuditConnector
@@ -36,27 +39,37 @@ import scala.concurrent.*
 class ErrorHandler @Inject() (
     config: Configuration,
     auditConnector: AuditConnector,
-    httpAuditEvent: HttpAuditEvent
+    httpAuditEvent: HttpAuditEvent,
+    idGenerator: IdGenerator
 )(implicit ec: ExecutionContext)
-    extends JsonErrorHandler(auditConnector, httpAuditEvent, config)
-    with Logging {
+    extends JsonErrorHandler(auditConnector, httpAuditEvent, config) {
 
   import httpAuditEvent.dataEvent
+
+  private val logger: Logger = Logger(this.getClass)
+
+  private def correlationIdFrom(request: RequestHeader): String =
+    request.attrs.get(CorrelationIdKey).getOrElse(idGenerator.generateCorrelationId)
 
   override def onClientError(request: RequestHeader, statusCode: Int, message: String): Future[Result] = {
 
     implicit val headerCarrier: HeaderCarrier = HeaderCarrierConverter.fromRequestAndSession(request, request.session)
 
+    val correlationId: String = correlationIdFrom(request)
+
     logger.warn(
-      s"[ErrorHandler][onClientError] error in version 2, for (${request.method}) [${request.uri}] with status:" +
-        s" $statusCode and message: $message")
-    statusCode match {
+      message = s"[ErrorHandler][onClientError] error in version " +
+        s"${versionIfSpecified(request)}, " +
+        s"for (${request.method}) [${request.uri}] with status: " +
+        s" $statusCode, correlationId: $correlationId and message: $message")
+
+    val result: Result = statusCode match {
       case BAD_REQUEST =>
         auditConnector.sendEvent(dataEvent("ServerValidationError", "Request bad format exception", request))
-        Future.successful(BadRequest(Json.toJson(BadRequestError)))
+        BadRequest(Json.toJson(BadRequestError))
       case NOT_FOUND =>
         auditConnector.sendEvent(dataEvent("ResourceNotFound", "Resource Endpoint Not Found", request))
-        Future.successful(NotFound(Json.toJson(NotFoundError)))
+        NotFound(Json.toJson(NotFoundError))
       case _ =>
         val errorCode = statusCode match {
           case UNAUTHORIZED           => ClientOrAgentNotAuthorisedError.withStatus401
@@ -73,14 +86,25 @@ class ErrorHandler @Inject() (
           )
         )
 
-        Future.successful(Status(statusCode)(Json.toJson(errorCode)))
+        Status(statusCode)(Json.toJson(errorCode))
     }
+    Future.successful(result.withStandardApiHeaders(correlationId))
   }
 
+  private def versionIfSpecified(request: RequestHeader): String = Versions.getFromRequest(request).map(_.name).getOrElse("<unspecified>")
+
   override def onServerError(request: RequestHeader, ex: Throwable): Future[Result] = {
+
     implicit val headerCarrier: HeaderCarrier = HeaderCarrierConverter.fromRequestAndSession(request, request.session)
 
-    logger.warn(s"[ErrorHandler][onServerError] Internal server error in version 2, for (${request.method}) [${request.uri}] -> ", ex)
+    val correlationId: String = correlationIdFrom(request)
+
+    logger.warn(
+      message = s"[ErrorHandler][onServerError] Internal server error in version " +
+        s"${versionIfSpecified(request)}, " +
+        s"for (${request.method}) [${request.uri}] with correlationId: $correlationId -> ",
+      ex
+    )
 
     val NGINX_TIMEOUT                = 499
     val timeoutStatusCodes: Set[Int] = Set(NGINX_TIMEOUT, GATEWAY_TIMEOUT)
@@ -108,7 +132,7 @@ class ErrorHandler @Inject() (
       )
     )
 
-    Future.successful(Status(errorCode.httpStatus)(Json.toJson(errorCode)))
+    Future.successful(Status(errorCode.httpStatus)(Json.toJson(errorCode)).withStandardApiHeaders(correlationId))
   }
 
 }

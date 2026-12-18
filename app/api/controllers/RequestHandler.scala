@@ -16,6 +16,7 @@
 
 package api.controllers
 
+import api.controllers.ResultHeaders.withStandardApiHeaders
 import api.controllers.validators.Validator
 import api.models.errors.{ErrorWrapper, InternalError}
 import api.models.outcomes.ResponseWrapper
@@ -89,13 +90,13 @@ object RequestHandler {
     def withNoContentResult(successStatus: Int = Status.NO_CONTENT): RequestHandlerBuilder[Input, Output] =
       withResultCreator(ResultCreator.noContent(successStatus))
 
-    def withResultCreator(resultCreator: ResultCreator[Input, Output]): RequestHandlerBuilder[Input, Output] =
+    private def withResultCreator(resultCreator: ResultCreator[Input, Output]): RequestHandlerBuilder[Input, Output] =
       copy(resultCreator = resultCreator)
 
     // Scoped as a private delegate so as to keep the logic completely separate from the configuration
     private object Delegate extends RequestHandler with Logging with RequestContextImplicits {
 
-      implicit class Response(result: Result)(implicit appConfig: AppConfig, apiVersion: Version) {
+      extension (result: Result)(using appConfig: AppConfig, apiVersion: Version) {
 
         private def withDeprecationHeaders: List[(String, String)] = appConfig.deprecationFor(apiVersion) match {
           case Valid(deprecation: HasDeprecationDates) =>
@@ -107,17 +108,8 @@ object RequestHandler {
           case _ => Nil
         }
 
-        def withApiHeaders(correlationId: String, responseHeaders: (String, String)*): Result = {
-
-          val headers =
-            responseHeaders ++
-              List(
-                "X-CorrelationId" -> correlationId
-              ) ++
-              withDeprecationHeaders
-
-          result.copy(header = result.header.copy(headers = result.header.headers ++ headers))
-        }
+        private def withApiHeaders(correlationId: String, responseHeaders: (String, String)*): Result =
+          result.withStandardApiHeaders(correlationId).withHeaders(responseHeaders ++ withDeprecationHeaders*)
 
       }
 
@@ -196,7 +188,7 @@ object RequestHandler {
         InternalServerError(InternalError.asJson)
       }
 
-      def auditIfRequired(httpStatus: Int, response: Either[ErrorWrapper, Option[JsValue]])(implicit
+      private def auditIfRequired(httpStatus: Int, response: Either[ErrorWrapper, Option[JsValue]])(implicit
           ctx: RequestContext,
           request: UserRequest[?],
           ec: ExecutionContext): Unit =
