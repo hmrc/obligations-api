@@ -186,7 +186,7 @@ class VersionRoutingRequestHandlerSpec extends UnitSpec with Inside with MockApp
 
     "return 404" in new Test {
 
-      private val request = buildRequest("/v1")
+      private val request = buildRequest("/v3")
 
       inside(requestHandler.handlerForRequest(request)) { case (updatedRequest: RequestHeader, ea: EssentialAction) =>
         updatedRequest.attrs.get(CorrelationIdKey) shouldBe Some(correlationId)
